@@ -4,20 +4,16 @@ A college project that asks a simple question: **can an email filter be fast *an
 
 Most phishing filters inspect an email by looking up the sender's domain online (DNS, WHOIS, SSL certificate, redirects). That works, but each lookup can take seconds, which is far too slow for a busy mail gateway. This project builds two filters side by side and compares them:
 
-| | Model 1 – Heavy Baseline | Model 2 – Optimized |
-|---|---|---|
-| Idea | Check everything, including live internet lookups | Use only a few cheap checks done in memory |
-| Features | 47 numeric features + 5,000 TF-IDF words | 12 numeric features + 100 TF-IDF words |
-| Network calls | Yes (DNS, WHOIS, SSL, HTTP) | **None** |
-| Accuracy (test split) | 99.05% | 98.40% |
-| F1-score | 0.9915 | 0.9856 |
-| Time per email (with a link) | ~5,200 ms* | **~4.7 ms** |
-| Time per email (no link) | ~17 ms | **~4.7 ms** |
-| Model size | ~21.7 MB | **~4.6 MB** |
+- **Model 1 (heavy)** checks everything: 47 numeric features, 5,000 words of text, and live DNS / WHOIS / SSL / HTTP lookups.
+- **Model 2 (optimized)** uses only 12 numeric features and 100 words of text, all computed in memory. No network calls at all.
 
-\*Measured on live lookups; dead or slow domains hit timeouts, which is what makes the heavy model slow in practice.
+What we saw when we tested them on our own machine:
 
-The numbers above come from `models/baseline_metrics.json` and `models/optimized_v2_metrics.json`.
+- **Accuracy:** both land around 98–99% on a random 80/20 split of our data. Model 1 was slightly ahead (by less than one percentage point).
+- **Speed:** for an email with a link, Model 1 took a few seconds because of the internet lookups, while Model 2 took a few milliseconds. For an email without a link the gap is much smaller (roughly 17 ms vs 5 ms).
+- **Size:** Model 2's file is about a fifth of the size of Model 1's.
+
+These are rough numbers from a single laptop, not a proper benchmark. Timings change from run to run (and the lookup time depends on your internet and on whether the domain still exists), so treat them as "about this much", not exact values. The raw figures from our runs are in `models/baseline_metrics.json` and `models/optimized_v2_metrics.json`; the small differences between runs are normal, so don't be surprised if you get slightly different numbers when you retrain.
 
 ## How it works
 
