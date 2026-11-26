@@ -1,0 +1,14 @@
+pandas==3.0.6
+numpy==2.5.4
+scipy==1.18.1
+scikit-learn==1.9.1
+joblib==1.6.0
+shap==0.53.0
+fastapi==0.156.4
+uvicorn[standard]==0.54.0
+pydantic==2.14.1
+aiosmtpd==1.4.6
+dnspython==2.9.0
+python-whois==0.9.6
+requests==2.34.2
+tqdm==4.70.1

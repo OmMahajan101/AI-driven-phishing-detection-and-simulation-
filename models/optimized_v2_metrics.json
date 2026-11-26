@@ -1,0 +1,105 @@
+{
+  "pipeline": "B_optimized_v2",
+  "lexical_features": [
+    "email_unique_word_ratio",
+    "email_char_count",
+    "email_word_count",
+    "email_avg_word_len",
+    "email_line_count",
+    "url_host_length",
+    "email_credential_count",
+    "email_digit_ratio",
+    "url_slash_count",
+    "url_subdomain_count",
+    "email_num_urls",
+    "url_length"
+  ],
+  "n_tfidf_features": 100,
+  "n_estimators": 25,
+  "accuracy": 0.9839605181986428,
+  "precision": 0.9794606459705236,
+  "recall": 0.9919021911718006,
+  "f1_score": 0.9856421584095929,
+  "per_source": {
+    "email_text": {
+      "accuracy": 0.9838242169237962,
+      "precision": 0.9784255599472991,
+      "recall": 0.9929801103125522,
+      "f1_score": 0.9856491082538366
+    },
+    "nazario": {
+      "accuracy": 0.9861963190184049,
+      "precision": 1.0,
+      "recall": 0.9714285714285714,
+      "f1_score": 0.9855072463768116
+    }
+  },
+  "cross_dataset": {
+    "train_email_text_test_nazario": {
+      "accuracy": 0.6375203915171289,
+      "precision": 0.6215203426124197,
+      "recall": 0.74185303514377,
+      "f1_score": 0.6763763472181765
+    },
+    "train_nazario_test_email_text": {
+      "accuracy": 0.5577625400611165,
+      "precision": 0.5576740285155158,
+      "recall": 0.9999665808909535,
+      "f1_score": 0.7160257484026897
+    }
+  },
+  "model_latency_ms": {
+    "mean": 2.4706261,
+    "median": 2.2812,
+    "p95": 3.82348,
+    "runs": 1000
+  },
+  "e2e_latency_ms": {
+    "mean": 4.679362666666667,
+    "median": 4.11675,
+    "p95": 7.071195000000001,
+    "runs": 300
+  },
+  "model_size_mb": 4.61164,
+  "grid": {
+    "tfidf100_trees25": {
+      "accuracy": 0.9839605181986428,
+      "precision": 0.9794606459705236,
+      "recall": 0.9919021911718006,
+      "f1_score": 0.9856421584095929
+    },
+    "tfidf100_trees50": {
+      "accuracy": 0.984136776240416,
+      "precision": 0.9794670846394984,
+      "recall": 0.9922197523023182,
+      "f1_score": 0.9858021769995268
+    },
+    "tfidf300_trees25": {
+      "accuracy": 0.9863400017625804,
+      "precision": 0.982864329507939,
+      "recall": 0.9926960939980947,
+      "f1_score": 0.9877557468994391
+    },
+    "tfidf300_trees50": {
+      "accuracy": 0.9865162598043535,
+      "precision": 0.9824148217930602,
+      "recall": 0.9934899968243887,
+      "f1_score": 0.9879213704902503
+    }
+  },
+  "baseline": {
+    "f1_score": 0.9914597501186145,
+    "accuracy": 0.9904820657442496,
+    "model_latency_ms_mean": 9.5941579,
+    "e2e_latency_ms_without_url_mean": 17.324363333333334,
+    "e2e_latency_ms_with_url_mean": 5226.873723333334,
+    "model_size_mb": 21.710875
+  },
+  "improvement": {
+    "e2e_reduction_vs_baseline_no_url_pct": 72.98969909235721,
+    "e2e_reduction_vs_baseline_with_url_pct": 99.91047492412572,
+    "model_size_reduction_pct": 78.75884781244422,
+    "f1_delta_vs_baseline": -0.00581759170902163
+  },
+  "v1_lexical_only_f1": 0.8696410175132736
+}

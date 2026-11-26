@@ -1,180 +1,151 @@
-# 🛡️ Enterprise AI Phishing Detection & SOC Platform
+# AI-Driven Phishing Detection & Campaign Simulation Framework
 
-[![FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688?style=flat&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![React](https://img.shields.io/badge/Frontend-React-61DAFB?style=flat&logo=react&logoColor=black)](https://react.dev)
-[![Manifest V3](https://img.shields.io/badge/Extension-Chrome%20Manifest%20V3-4285F4?style=flat&logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/develop)
-[![Watchdog](https://img.shields.io/badge/FIM-Local%20Watchdog%20Sandbox-FF6F00?style=flat&logo=security&logoColor=white)](https://github.com/gorakhargosh/watchdog)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+A college project that asks a simple question: **can an email filter be fast *and* accurate, without calling the internet for every message?**
 
-An enterprise-grade, multi-tiered cybersecurity platform combining **Machine Learning Phishing Detection**, a **Security Operations Center (SOC) Console**, a **Chrome Browser Defense Extension (Manifest V3)**, and a **Local File Integrity Monitoring (FIM)** sandbox.
+Most phishing filters inspect an email by looking up the sender's domain online (DNS, WHOIS, SSL certificate, redirects). That works, but each lookup can take seconds, which is far too slow for a busy mail gateway. This project builds two filters side by side and compares them:
 
----
+| | Model 1 – Heavy Baseline | Model 2 – Optimized |
+|---|---|---|
+| Idea | Check everything, including live internet lookups | Use only a few cheap checks done in memory |
+| Features | 47 numeric features + 5,000 TF-IDF words | 12 numeric features + 100 TF-IDF words |
+| Network calls | Yes (DNS, WHOIS, SSL, HTTP) | **None** |
+| Accuracy (test split) | 99.05% | 98.40% |
+| F1-score | 0.9915 | 0.9856 |
+| Time per email (with a link) | ~5,200 ms* | **~4.7 ms** |
+| Time per email (no link) | ~17 ms | **~4.7 ms** |
+| Model size | ~21.7 MB | **~4.6 MB** |
 
-## 📌 Architectural Overview
+\*Measured on live lookups; dead or slow domains hit timeouts, which is what makes the heavy model slow in practice.
 
-The platform bridges real-time client-side telemetry with deep server-side AI evaluation and host-level filesystem security:
+The numbers above come from `models/baseline_metrics.json` and `models/optimized_v2_metrics.json`.
 
-```mermaid
-flowchart TD
-    subgraph ClientLayer [Client & Host Defense Layer]
-        Ext[Chrome Extension - Manifest V3] -->|Active URL / DOM Signals| APIGateway
-        FIM[Local FIM Sandbox Watchdog] -->|File Hash & Mutation Events| APIGateway
-    end
+## How it works
 
-    subgraph BackendLayer [FastAPI SOC Backend Engine]
-        APIGateway[FastAPI Gateway /core] --> MLService[AI Phishing Inference /services/ml_detector]
-        APIGateway --> FIMService[FIM State & Tamper Engine /services/fim_watcher]
-        APIGateway --> BrandService[Brand Impersonation Matcher /brand_templates]
-        MLService --> ModelStore[(Trained Models /models)]
-    end
-
-    subgraph AnalystLayer [SOC Operations Console]
-        Dashboard[React SOC Frontend] <-->|REST & WebSockets| APIGateway
-        Dashboard --> AlertStream[Real-Time Threat Telemetry & Live Triage]
-    end
+```
+GoPhish campaign ──► Local SMTP trap (127.0.0.1:1025) ──► FastAPI backend ──► Model 1 + Model 2
+                                                                  │
+                                                  SQLite database + SHAP explanation
+                                                                  │
+                                                       Web dashboard (port 8765)
 ```
 
----
+1. **GoPhish** sends simulated phishing emails (for example a fake bank alert).
+2. A **local SMTP trap** catches them on your own machine, so nothing is ever sent to the internet.
+3. The **backend** runs the email through both models and records the verdict and the time each model took.
+4. **SHAP** explains the optimized model's decision in plain terms (which features pushed the email towards "phishing" or "safe").
+5. The **dashboard** shows the emails, the verdicts, and a speed comparison between the two models.
 
-## 📁 Production Directory Architecture
+### How the 12 features were chosen
 
-```text
-ai-phishing-soc-platform/
-├── .gitignore                     # Production-grade ignore rules (venv, .pkl, credentials, etc.)
-├── README.md                      # Comprehensive system documentation & setup guide
-├── init_project.sh                # Automated project setup script (Linux/macOS)
-├── init_project.bat               # Automated project setup script (Windows)
-│
-├── backend/                       # FastAPI High-Performance Backend
-│   ├── app/
-│   │   ├── api/                   # REST API routes (v1 endpoints)
-│   │   │   └── v1/
-│   │   │       └── endpoints/     # Feature-specific route controllers
-│   │   ├── core/                  # Security, configurations, and logging utilities
-│   │   ├── models/                # Pydantic validation schemas and data models
-│   │   ├── services/              # ML inference, FIM watcher, and brand verification
-│   │   ├── utils/                 # Feature extraction, hashing, and token handling
-│   │   └── main.py                # FastAPI application entrypoint
-│   └── requirements.txt           # Python backend dependencies
-│
-├── data/                          # Data Storage Pipelines
-│   ├── raw/                       # Raw datasets (PhishTank, OpenPhish, legitimate URLs)
-│   └── processed/                 # Featurized datasets ready for model training
-│
-├── brand_templates/               # Normalized HTML/visual templates for impersonation detection
-│
-├── extension/                     # Chrome Browser Extension (Manifest V3)
-│   ├── public/
-│   │   ├── manifest.json          # Chrome Extension Manifest V3 configuration
-│   │   └── icons/                 # Extension toolbar & alert icons
-│   └── src/
-│       ├── background/            # Background service worker (intercepts navigation)
-│       ├── content/               # DOM scraper & in-page warning banner injector
-│       └── popup/                 # Interactive user popup UI
-│
-├── frontend/                      # React SOC Analyst Dashboard
-│   ├── public/                    # Static web assets
-│   └── src/
-│       ├── assets/                # Design assets and logos
-│       ├── components/            # Reusable UI components (ThreatCards, GraphView)
-│       ├── pages/                 # SOC views (Dashboard, IncidentDetails, FIMStream)
-│       └── services/              # Axios/Fetch API integrations
-│
-└── fim_sandbox/                   # Monitored directory for File Integrity Monitoring demo
+We started with 35 in-memory features and ranked them with two methods:
+
+- **Mutual Information**: how much a feature tells us about the label.
+- **SHAP**: how much a feature actually moves the trained model's prediction.
+
+The two rankings were combined and the top 12 kept. All the slow network features were dropped. A small 100-word TF-IDF vocabulary was then added, which brought accuracy from about 85.5% (numbers only) up to 98.4%. The full ranking is in `models/feature_ranking.csv`.
+
+## Project structure
+
+```
+backend/
+  api/            FastAPI app (main.py) and SQLite storage (db.py)
+  core/           Feature extraction, network lookups, training, inference
+  services/       Safe local SMTP trap
+frontend/         Single-page dashboard (index.html, served by the backend)
+models/           Trained models, TF-IDF vectorizers and metrics
+requirements.txt  Python dependencies
+start_soc.bat     One-click launcher for Windows
 ```
 
----
+Key files in `backend/core/`:
 
-## 🚀 Quick Setup & Initialization
+- `feature_extractor.py` – builds the numeric features and TF-IDF from the datasets
+- `network_features.py` – real DNS / WHOIS / SSL / HTTP lookups with a per-domain cache
+- `train_baseline.py` – trains and benchmarks Model 1
+- `optimize_pruning.py` – ranks features (Mutual Information + SHAP) and picks the top 12
+- `train_optimized_v2.py` – trains and benchmarks Model 2
+- `inference.py` – runs both models on one email and produces the SHAP explanation
 
-### Option A: Using the Automated Scripts
+## Getting started
 
-#### On Windows:
-```cmd
-init_project.bat
-```
-
-#### On Linux / macOS:
-```bash
-chmod +x init_project.sh
-./init_project.sh
-```
-
----
-
-## 🛠️ Step-by-Step Module Setup
-
-### 1. Backend Service (FastAPI)
+**Requirements:** Python 3.12 and Windows (the launcher is a `.bat` file; the Python code itself is not Windows-specific).
 
 ```bash
-# Navigate to backend and create virtual environment
-cd backend
-python -m venv venv
-
-# Activate virtual environment
-# Windows:
-venv\Scripts\activate
-# Linux/macOS:
-source venv/bin/activate
-
-# Install dependencies
+python -m venv .venv
+.venv\Scripts\activate
 pip install -r requirements.txt
-
-# Launch FastAPI development server
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
-API Documentation will be available at: `http://localhost:8000/docs`.
 
-### 2. Chrome Extension (Manifest V3)
+The trained models are already included in `models/`, so you can run the app straight away.
 
-1. Open Google Chrome and navigate to `chrome://extensions/`.
-2. Enable **Developer mode** (toggle in the top-right corner).
-3. Click **Load unpacked**.
-4. Select the `extension/` directory.
-
-### 3. Frontend SOC Console (React)
+### Run everything
 
 ```bash
-cd frontend
-npm install
-npm run dev
+start_soc.bat
 ```
 
----
+This starts the SMTP trap and the backend, then opens the dashboard at <http://127.0.0.1:8765>.
+Interactive API docs are at <http://127.0.0.1:8765/docs>.
 
-## 🔗 Git Initial Commit & Remote Repository Connection
-
-This repository is connected to:
-**`https://github.com/OmMahajan101/ai-phishing-soc-platform.git`**
-
-To stage your project, create the initial commit, and push to GitHub:
+Or start the two parts yourself:
 
 ```bash
-# 1. Initialize git (if not already done)
-git init
-
-# 2. Set default branch to main
-git branch -M main
-
-# 3. Connect remote repository
-git remote add origin https://github.com/OmMahajan101/ai-phishing-soc-platform.git
-
-# Verify remote
-git remote -v
-
-# 4. Stage all architectural files and configurations
-git add .
-
-# 5. Create initial production commit
-git commit -m "feat: initialize enterprise AI Phishing Detection & SOC Platform architecture"
-
-# 6. Push to GitHub main branch
-git push -u origin main
+python -m uvicorn backend.api.main:app --host 127.0.0.1 --port 8765
+python backend/services/safe_smtp_trap.py
 ```
 
----
+> Port 8765 is used because port 8000 is blocked on some Windows setups.
 
-## 🔒 Security & Data Hygiene
-- **Never commit `.env` files**: All secrets, API keys, and model paths must remain local.
-- **Model weights**: Models (`*.pkl`, `*.joblib`) are excluded from Git via `.gitignore`. Version them using DVC or remote cloud storage.
-- **FIM Sandbox**: Dynamic files generated in `fim_sandbox/` during testing are automatically ignored by Git.
+### Optional: connect GoPhish
+
+1. Download [GoPhish](https://getgophish.com/) and unzip it anywhere.
+2. Create a file named `local_config.bat` next to `start_soc.bat` containing:
+   ```bat
+   set "GOPHISH_DIR=C:\path\to\your\gophish-folder"
+   ```
+   This file is git-ignored, so your local paths stay private.
+3. In GoPhish, set the sending profile to `127.0.0.1:1025` (no authentication).
+4. Run `start_soc.bat` and launch a campaign from the dashboard.
+
+The GoPhish admin panel runs at <http://127.0.0.1:3333> (plain `http`, not `https`). GoPhish prints its generated admin password only the first time it starts, so save it then.
+
+## Datasets
+
+The raw datasets are not stored in this repository (they are large, and the email corpora contain real people's addresses). To retrain from scratch, download them and place them in the project root:
+
+| File | Columns | Source |
+|---|---|---|
+| `email_text.csv` | `label`, `text` | Public phishing/legitimate email dataset (Kaggle) |
+| `Nazario_5.csv` | `sender`, `receiver`, `date`, `subject`, `body`, `label`, `urls` | Nazario phishing corpus + Enron legitimate emails |
+
+Labels: `0` = safe, `1` = phishing. After merging and removing duplicates there are about 56,700 emails.
+
+### Retrain the models
+
+```bash
+python backend/core/feature_extractor.py   # features + live network lookups (takes several minutes)
+python backend/core/train_baseline.py      # Model 1
+python backend/core/optimize_pruning.py    # feature ranking and top-12 selection
+python backend/core/train_optimized_v2.py  # Model 2
+```
+
+## Limitations (please read)
+
+We would rather be upfront about these:
+
+- **Cross-dataset accuracy is much lower.** Both models score about 98–99% on a random split of the combined data, but when trained on one dataset and tested on the other, accuracy drops to roughly 56–64%. The models partly learn the *style* of each dataset, not just phishing. More varied training data is the main thing that would help.
+- **Most training emails contain no link.** Only about 1,000 emails had a URL, so the URL and network features have limited influence on what the models learn.
+- **The speed comparison depends on the network.** The ~5-second figure for Model 1 includes timeouts on dead domains. Against healthy domains it would be faster, though still far slower than Model 2.
+- **This is a research prototype, not a production mail filter.** It runs locally, uses a small SQLite database, and has no authentication.
+
+## Safety
+
+This project is for education and authorized testing only. The SMTP trap listens on `127.0.0.1` only, so simulated phishing emails never leave your machine. Do not use GoPhish or this code against people who have not agreed to take part.
+
+## Tech stack
+
+Python, scikit-learn (Random Forest), SHAP, pandas, NumPy, SciPy, FastAPI, SQLite, aiosmtpd, dnspython, python-whois, GoPhish, and a React-based dashboard.
+
+## Author
+
+Om Mahajan – Computer Science & Engineering, Project-1.

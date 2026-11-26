@@ -1,0 +1,16 @@
+{
+  "features": [
+    "email_unique_word_ratio",
+    "email_char_count",
+    "email_word_count",
+    "email_avg_word_len",
+    "email_line_count",
+    "url_host_length",
+    "email_credential_count",
+    "email_digit_ratio",
+    "url_slash_count",
+    "url_subdomain_count",
+    "email_num_urls",
+    "url_length"
+  ]
+}
